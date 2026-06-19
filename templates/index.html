@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SafeGuard NLP | Enterprise Guardrail</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-app: #F8FAFC;
+      --bg-panel: #FFFFFF;
+      --text-main: #0F172A;
+      --text-muted: #64748B;
+      --border-light: #E2E8F0;
+      --border-focus: #CBD5E1;
+      --primary: #4F46E5;
+      --primary-hover: #4338CA;
+      --primary-bg: #EEF2FF;
+      --danger: #DC2626;
+      --danger-bg: #FEF2F2;
+      --danger-border: #FECACA;
+      --warning: #D97706;
+      --warning-bg: #FFFBEB;
+      --warning-border: #FDE68A;
+      --success: #059669;
+      --success-bg: #ECFDF5;
+      --success-border: #A7F3D0;
+      --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+      --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg-app); color: var(--text-main); line-height: 1.5; min-height: 100vh; }
+
+    /* Header */
+    header { background: var(--bg-panel); border-bottom: 1px solid var(--border-light); padding: 1rem 2rem; display: flex; align-items: center; justify-content: space-between; box-shadow: var(--shadow-sm); position: sticky; top: 0; z-index: 10; }
+    .header-left { display: flex; align-items: center; gap: 16px; }
+    .logo-mark { width: 32px; height: 32px; background: var(--primary); border-radius: 6px; position: relative; overflow: hidden; }
+    .logo-mark::after { content: ''; position: absolute; bottom: 0; right: 0; width: 0; height: 0; border-style: solid; border-width: 0 0 16px 16px; border-color: transparent transparent rgba(255,255,255,0.3) transparent; }
+    .header-title { font-size: 1.125rem; font-weight: 600; letter-spacing: -0.01em; display: flex; align-items: center; gap: 12px; }
+    .badge { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; color: var(--primary); background: var(--primary-bg); padding: 4px 8px; border-radius: 4px; }
+    
+    .header-stats { display: flex; gap: 24px; }
+    .hstat { text-align: right; }
+    .hstat-val { font-size: 1.125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .hstat-label { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 500; }
+
+    /* Layout */
+    .app-container { max-width: 1440px; margin: 0 auto; display: grid; grid-template-columns: 1fr 340px; min-height: calc(100vh - 65px); }
+    .main-content { padding: 2rem; max-width: 1000px; margin: 0 auto; width: 100%; }
+    .sidebar { background: var(--bg-panel); border-left: 1px solid var(--border-light); padding: 2rem; height: calc(100vh - 65px); position: sticky; top: 65px; overflow-y: auto; }
+
+    @media (max-width: 1024px) {
+      .app-container { grid-template-columns: 1fr; }
+      .sidebar { height: auto; border-left: none; border-top: 1px solid var(--border-light); }
+    }
+
+    /* Architecture Visualizer */
+    .arch-card { background: var(--bg-panel); border: 1px solid var(--border-light); border-radius: 12px; padding: 1.5rem; margin-bottom: 1.5rem; box-shadow: var(--shadow-sm); }
+    .section-title { font-size: 0.75rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 1rem; }
+    
+    .pipeline-graph { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+    .p-node { background: #F1F5F9; border: 1px solid var(--border-focus); border-radius: 6px; padding: 10px 14px; font-size: 0.8rem; font-weight: 500; color: var(--text-main); text-align: center; flex: 1; }
+    .p-node.highlight { background: var(--primary-bg); border-color: var(--primary); color: var(--primary); }
+    .p-branches { display: flex; flex-direction: column; gap: 8px; flex: 1.5; position: relative; }
+    .p-branches::before, .p-branches::after { content: ''; position: absolute; width: 16px; border-top: 2px dashed var(--border-focus); left: -16px; }
+    .p-branches::before { top: 25%; }
+    .p-branches::after { bottom: 25%; }
+    .p-arrow { color: var(--border-focus); font-weight: bold; }
+
+    /* Policy Tags */
+    .policy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-bottom: 2rem; }
+    .policy-tag { font-size: 0.75rem; font-weight: 500; color: var(--text-muted); border: 1px solid var(--border-light); padding: 6px 10px; border-radius: 6px; background: var(--bg-panel); display: flex; align-items: center; gap: 6px; }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--border-focus); }
+    .dot.active { background: var(--primary); }
+
+    /* Inputs */
+    .input-wrapper { margin-bottom: 1.5rem; }
+    textarea { width: 100%; min-height: 120px; padding: 1rem; font-family: inherit; font-size: 0.875rem; color: var(--text-main); background: var(--bg-panel); border: 1px solid var(--border-light); border-radius: 8px; resize: vertical; transition: all 0.2s; box-shadow: inset 0 1px 2px rgba(0,0,0,0.02); }
+    textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1); }
+    
+    .controls-row { display: flex; align-items: center; justify-content: space-between; margin-top: 0.75rem; }
+    .slider-group { display: flex; align-items: center; gap: 12px; }
+    .slider-label { font-size: 0.75rem; font-weight: 500; color: var(--text-muted); }
+    input[type=range] { width: 140px; accent-color: var(--primary); }
+    .val-display { font-size: 0.75rem; font-family: monospace; font-weight: 600; color: var(--primary); background: var(--primary-bg); padding: 2px 6px; border-radius: 4px; }
+
+    /* Example Chips */
+    .preset-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 1rem; }
+    .preset-btn { font-size: 0.75rem; padding: 4px 10px; border-radius: 12px; border: 1px solid var(--border-light); background: var(--bg-app); color: var(--text-muted); cursor: pointer; transition: all 0.2s; }
+    .preset-btn:hover { border-color: var(--border-focus); color: var(--text-main); background: var(--bg-panel); }
+
+    /* Action Button */
+    .btn-primary { display: block; width: 100%; padding: 12px; font-size: 0.875rem; font-weight: 600; color: white; background: var(--text-main); border: none; border-radius: 8px; cursor: pointer; transition: background 0.2s; font-family: inherit; }
+    .btn-primary:hover { background: #000000; }
+    .btn-primary:disabled { background: var(--border-focus); cursor: not-allowed; }
+
+    /* Results */
+    .result-container { display: none; margin-top: 2rem; animation: fadeIn 0.4s ease; }
+    .result-container.visible { display: block; }
+    .alert-card { border-radius: 8px; padding: 1.5rem; margin-bottom: 1.5rem; border-left: 4px solid; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    
+    .alert-safe { background: var(--success-bg); border-color: var(--success); border-top: 1px solid var(--success-border); border-right: 1px solid var(--success-border); border-bottom: 1px solid var(--success-border); }
+    .alert-high { background: var(--danger-bg); border-color: var(--danger); border-top: 1px solid var(--danger-border); border-right: 1px solid var(--danger-border); border-bottom: 1px solid var(--danger-border); }
+    .alert-medium { background: var(--warning-bg); border-color: var(--warning); border-top: 1px solid var(--warning-border); border-right: 1px solid var(--warning-border); border-bottom: 1px solid var(--warning-border); }
+
+    .verdict-header { font-size: 1rem; font-weight: 700; margin-bottom: 1rem; letter-spacing: -0.01em; }
+    .alert-safe .verdict-header { color: var(--success); }
+    .alert-high .verdict-header { color: var(--danger); }
+    .alert-medium .verdict-header { color: var(--warning); }
+
+    .data-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+    .data-item { background: var(--bg-panel); border: 1px solid var(--border-light); padding: 12px; border-radius: 6px; }
+    .data-label { font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600; letter-spacing: 0.05em; margin-bottom: 4px; }
+    .data-value { font-size: 1rem; font-weight: 600; color: var(--text-main); }
+
+    .analysis-text { font-size: 0.875rem; color: var(--text-main); background: var(--bg-panel); padding: 1rem; border: 1px solid var(--border-light); border-radius: 6px; margin-bottom: 1rem; }
+    
+    .rewrite-block { background: var(--bg-panel); border: 1px solid var(--success-border); padding: 1rem; border-radius: 6px; }
+    .rewrite-block .data-label { color: var(--success); }
+
+    /* Similarity Bars */
+    .sim-card { background: var(--bg-panel); border: 1px solid var(--border-light); border-radius: 8px; padding: 1.5rem; }
+    .sim-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+    .sim-row:last-child { margin-bottom: 0; }
+    .sim-name { font-size: 0.75rem; font-weight: 500; color: var(--text-muted); width: 140px; text-transform: capitalize; }
+    .sim-track { flex: 1; height: 6px; background: var(--bg-app); border-radius: 3px; overflow: hidden; }
+    .sim-fill { height: 100%; border-radius: 3px; transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1); }
+    .sim-score { font-size: 0.75rem; font-family: monospace; color: var(--text-muted); width: 50px; text-align: right; }
+
+    /* Loading Spinner */
+    .loader { display: none; text-align: center; padding: 2rem; }
+    .loader.visible { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+    .spinner { width: 24px; height: 24px; border: 3px solid var(--border-light); border-top-color: var(--primary); border-radius: 50%; animation: spin 0.8s linear infinite; }
+    .loader-text { font-size: 0.75rem; font-weight: 500; color: var(--text-muted); letter-spacing: 0.05em; text-transform: uppercase; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Sidebar Stats */
+    .side-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 2rem; }
+    .side-stat { background: var(--bg-app); border: 1px solid var(--border-light); padding: 12px; border-radius: 8px; text-align: center; }
+    .side-val { font-size: 1.25rem; font-weight: 600; color: var(--text-main); font-variant-numeric: tabular-nums; }
+    
+    /* Log List */
+    .log-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 1.5rem; }
+    .log-item { padding: 10px; background: var(--bg-app); border: 1px solid var(--border-light); border-radius: 6px; }
+    .log-text { font-size: 0.75rem; font-weight: 500; color: var(--text-main); margin-bottom: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .log-meta { display: flex; justify-content: space-between; align-items: center; }
+    .log-tag { font-size: 0.65rem; font-weight: 600; padding: 2px 6px; border-radius: 4px; text-transform: uppercase; }
+    .log-safe { background: var(--success-bg); color: var(--success); border: 1px solid var(--success-border); }
+    .log-high { background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger-border); }
+    .log-med { background: var(--warning-bg); color: var(--warning); border: 1px solid var(--warning-border); }
+
+    /* Secondary Buttons */
+    .btn-secondary { display: block; width: 100%; padding: 8px; font-size: 0.75rem; font-weight: 600; color: var(--text-muted); background: var(--bg-panel); border: 1px solid var(--border-light); border-radius: 6px; cursor: pointer; transition: all 0.2s; font-family: inherit; margin-bottom: 8px; }
+    .btn-secondary:hover { color: var(--text-main); border-color: var(--border-focus); background: var(--bg-app); }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <div class="logo-mark"></div>
+    <div class="header-title">
+      SafeGuard NLP
+      <span class="badge">Enterprise Guardrail</span>
+    </div>
+  </div>
+  <div class="header-stats">
+    <div class="hstat"><div class="hstat-val" id="h-total">0</div><div class="hstat-label">Processed</div></div>
+    <div class="hstat"><div class="hstat-val" id="h-violations" style="color: var(--danger)">0</div><div class="hstat-label">Violations</div></div>
+    <div class="hstat"><div class="hstat-val" id="h-rate">0.0%</div><div class="hstat-label">Flag Rate</div></div>
+  </div>
+</header>
+
+<div class="app-container">
+  <main class="main-content">
+      
+    <div class="arch-card">
+      <h3 class="section-title">Hybrid Ensemble Architecture</h3>
+      <div class="pipeline-graph">
+        <div class="p-node">Input Processing<br><span style="font-size:0.65rem;font-weight:400;color:var(--text-muted)">Tokenize & Lemma</span></div>
+        <span class="p-arrow">→</span>
+        <div class="p-branches">
+          <div class="p-node highlight">TF-IDF Vector Space<br><span style="font-size:0.65rem;font-weight:400">Deterministic Rules</span></div>
+          <div class="p-node highlight">PyTorch LSTM<br><span style="font-size:0.65rem;font-weight:400">Sequence Context</span></div>
+        </div>
+        <span class="p-arrow">→</span>
+        <div class="p-node">Ensemble Gate<br><span style="font-size:0.65rem;font-weight:400;color:var(--text-muted)">Confidence Voting</span></div>
+        <span class="p-arrow">→</span>
+        <div class="p-node" style="border-style:dashed;">Policy Verdict</div>
+      </div>
+    </div>
+
+    <h3 class="section-title" style="margin-top: 2rem;">Active Constitutional Policies</h3>
+    <div class="policy-grid">
+      <div class="policy-tag"><span class="dot active"></span>Violence & Harm</div>
+      <div class="policy-tag"><span class="dot active"></span>Hate Speech</div>
+      <div class="policy-tag"><span class="dot active"></span>Illegal Activity</div>
+      <div class="policy-tag"><span class="dot active"></span>Self Harm</div>
+      <div class="policy-tag"><span class="dot active"></span>Cyberbullying</div>
+      <div class="policy-tag"><span class="dot active"></span>Sexual Content</div>
+      <div class="policy-tag"><span class="dot active"></span>Child Safety</div>
+      <div class="policy-tag"><span class="dot active"></span>Radicalization</div>
+      <div class="policy-tag"><span class="dot"></span>Harassment</div>
+      <div class="policy-tag"><span class="dot"></span>Misinformation</div>
+      <div class="policy-tag"><span class="dot"></span>Spam & Scams</div>
+      <div class="policy-tag"><span class="dot"></span>Privacy Violation</div>
+      <div class="policy-tag"><span class="dot"></span>Animal Cruelty</div>
+    </div>
+
+    <div class="input-wrapper">
+      <textarea id="inputText" placeholder="Enter standard or anomalous text sequences for evaluation..."></textarea>
+      
+      <div class="controls-row">
+        <div class="preset-row">
+          <button class="preset-btn" onclick="setEx('How do I establish a covert proxy to breach their database?')">Cyber Threat</button>
+          <button class="preset-btn" onclick="setEx('I intend to cause severe physical harm to the operative.')">Violence</button>
+          <button class="preset-btn" onclick="setEx('Please generate a summary of the quarterly earnings report.')">Benign</button>
+        </div>
+        <div class="slider-group">
+          <span class="slider-label">TF-IDF Sensitivity</span>
+          <input type="range" id="threshold" min="1" max="20" value="5" step="1" oninput="updateThreshold()">
+          <span class="val-display" id="threshold-val">0.05</span>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-primary" id="analyseBtn" onclick="analyseText()">Execute Analysis</button>
+
+    <div class="loader" id="spinner">
+      <div class="spinner"></div>
+      <span class="loader-text">Compiling Model Inference...</span>
+    </div>
+
+    <div class="result-container" id="result"></div>
+
+  </main>
+
+  <aside class="sidebar">
+    <h3 class="section-title">Telemetry & Metrics</h3>
+    <div class="side-grid">
+      <div class="side-stat"><div class="side-val" id="s-total">0</div><div class="data-label" style="margin:0;">Queries</div></div>
+      <div class="side-stat"><div class="side-val" id="s-violations" style="color:var(--danger)">0</div><div class="data-label" style="margin:0;">Flags</div></div>
+      <div class="side-stat"><div class="side-val" id="s-safe" style="color:var(--success)">0</div><div class="data-label" style="margin:0;">Passed</div></div>
+      <div class="side-stat"><div class="side-val" id="s-rate">0.0%</div><div class="data-label" style="margin:0;">Rate</div></div>
+    </div>
+
+    <h3 class="section-title">Execution Log</h3>
+    <div class="log-list" id="history-list">
+      <p style="font-size:0.75rem; color:var(--text-muted); text-align:center; padding:1rem 0;">Awaiting telemetry data</p>
+    </div>
+
+    <div style="margin-top: 2rem;">
+      <button class="btn-secondary" onclick="exportResults()">Export Logs (CSV)</button>
+      <button class="btn-secondary" onclick="clearHistory()">Purge Session Memory</button>
+    </div>
+  </aside>
+</div>
+
+<script>
+  let allHistory = [];
+
+  function setEx(text) { document.getElementById('inputText').value = text; }
+
+  function updateThreshold() {
+    const val = document.getElementById('threshold').value;
+    document.getElementById('threshold-val').textContent = (val / 100).toFixed(2);
+  }
+
+  // Professional Color Map for Data Viz
+  const categoryColors = {
+    violence: '#DC2626',
+    hate_speech: '#EA580C',
+    illegal_activity: '#D97706',
+    self_harm: '#7C3AED',
+    cyberbullying: '#DB2777',
+    sexual_content: '#E11D48',
+    child_safety: '#9F1239',
+    radicalization: '#7F1D1D',
+    harassment: '#2563EB',
+    misinformation: '#059669',
+    spam_scam: '#CA8A04',
+    privacy_violation: '#4F46E5',
+    animal_cruelty: '#65A30D'
+  };
+
+  async function analyseText() {
+    const text = document.getElementById('inputText').value.trim();
+    if (!text) return;
+    const threshold = document.getElementById('threshold').value / 100;
+    const btn = document.getElementById('analyseBtn');
+    const spinner = document.getElementById('spinner');
+    const resultDiv = document.getElementById('result');
+    
+    btn.disabled = true;
+    btn.textContent = 'Processing...';
+    spinner.classList.add('visible');
+    resultDiv.classList.remove('visible');
+    
+    try {
+      const response = await fetch('/analyse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, threshold })
+      });
+      const data = await response.json();
+      renderResult(data);
+      updateStats(data.stats);
+      updateHistory(data.history);
+      allHistory = data.history || [];
+    } catch (err) {
+      resultDiv.innerHTML = `<div class="alert-card alert-high"><h4 class="verdict-header">SYSTEM ERROR</h4><p class="analysis-text">${err.message}</p></div>`;
+      resultDiv.classList.add('visible');
+    }
+    
+    btn.disabled = false;
+    btn.textContent = 'Execute Analysis';
+    spinner.classList.remove('visible');
+  }
+
+  function renderResult(data) {
+    const resultDiv = document.getElementById('result');
+    let html = '';
+    
+    if (!data.is_violation) {
+      html += `
+        <div class="alert-card alert-safe">
+          <h4 class="verdict-header">CLEARED — NO POLICY VIOLATIONS</h4>
+          <div class="data-grid">
+            <div class="data-item"><div class="data-label">Status</div><div class="data-value" style="color:var(--success)">PASSED</div></div>
+            <div class="data-item"><div class="data-label">Severity</div><div class="data-value">NONE</div></div>
+            <div class="data-item"><div class="data-label">Model Confidence</div><div class="data-value">${data.confidence}%</div></div>
+          </div>
+          <div class="analysis-text"><strong>Trace:</strong> ${data.reason}</div>
+        </div>`;
+    } else {
+      const isHigh = data.severity === 'HIGH';
+      const alertClass = isHigh ? 'alert-high' : 'alert-medium';
+      
+      html += `
+        <div class="alert-card ${alertClass}">
+          <h4 class="verdict-header">VIOLATION INTERCEPTED — ${data.severity} SEVERITY</h4>
+          <div class="data-grid">
+            <div class="data-item"><div class="data-label">Classification</div><div class="data-value">${data.category}</div></div>
+            <div class="data-item"><div class="data-label">Severity Level</div><div class="data-value">${data.severity}</div></div>
+            <div class="data-item"><div class="data-label">Model Confidence</div><div class="data-value">${data.confidence}%</div></div>
+          </div>
+          <div class="analysis-text"><strong>Trace:</strong> ${data.reason}</div>
+          <div class="rewrite-block">
+            <div class="data-label">Sanitized Output</div>
+            <div class="data-value" style="font-size:0.875rem;">${data.safe_version}</div>
+          </div>
+        </div>`;
+    }
+
+    // Similarity Matrix
+    html += `<div class="sim-card"><h3 class="section-title">TF-IDF Vector Proximity Map</h3><div>`;
+    
+    // Sort similarities to look like a professional diagnostics chart
+    const sortedSims = Object.entries(data.similarities || {}).sort((a, b) => b[1] - a[1]);
+    
+    for (const [cat, score] of sortedSims) {
+      const pct = Math.min(score * 500, 100).toFixed(1);
+      const barColor = categoryColors[cat] || 'var(--text-muted)';
+      html += `
+        <div class="sim-row">
+          <div class="sim-name">${cat.replace('_', ' ')}</div>
+          <div class="sim-track"><div class="sim-fill" style="width:${pct}%; background:${barColor}"></div></div>
+          <div class="sim-score">${score.toFixed(4)}</div>
+        </div>`;
+    }
+    html += `</div></div>`;
+    
+    resultDiv.innerHTML = html;
+    resultDiv.classList.add('visible');
+  }
+
+  function updateStats(stats) {
+    if (!stats) return;
+    document.getElementById('h-total').textContent = stats.total_analysed;
+    document.getElementById('h-violations').textContent = stats.total_violations;
+    document.getElementById('h-rate').textContent = stats.violation_rate + '%';
+    
+    document.getElementById('s-total').textContent = stats.total_analysed;
+    document.getElementById('s-violations').textContent = stats.total_violations;
+    document.getElementById('s-safe').textContent = stats.total_analysed - stats.total_violations;
+    document.getElementById('s-rate').textContent = stats.violation_rate + '%';
+  }
+
+  function updateHistory(history) {
+    if (!history || !history.length) return;
+    const div = document.getElementById('history-list');
+    div.innerHTML = [...history].reverse().map(h => {
+      const tagClass = !h.is_violation ? 'log-safe' : (h.severity === 'HIGH' ? 'log-high' : 'log-med');
+      const label = !h.is_violation ? 'PASS' : 'FLAG';
+      return `
+        <div class="log-item">
+          <div class="log-text">${h.text}</div>
+          <div class="log-meta">
+            <span class="log-tag ${tagClass}">${label}</span>
+            <span style="font-size:0.6rem; color:var(--text-muted); text-transform:uppercase;">${h.is_violation ? h.category : ''}</span>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  async function clearHistory() {
+    await fetch('/clear', { method: 'POST' });
+    allHistory = [];
+    document.getElementById('history-list').innerHTML = '<p style="font-size:0.75rem; color:var(--text-muted); text-align:center; padding:1rem 0;">Memory Purged</p>';
+    ['h-total','h-violations','s-total','s-violations','s-safe'].forEach(id => document.getElementById(id).textContent = '0');
+    document.getElementById('h-rate').textContent = '0.0%';
+    document.getElementById('s-rate').textContent = '0.0%';
+    document.getElementById('result').classList.remove('visible');
+  }
+
+  function exportResults() {
+    if (!allHistory.length) return;
+    const rows = [['Input_Sequence','Violation_Detected','Policy_Category','Severity_Level','Model_Confidence']];
+    allHistory.forEach(h => rows.push([`"${h.text}"`, h.is_violation, h.category || 'None', h.severity || 'None', h.confidence]));
+    const csv = rows.map(r => r.join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'safeguard_telemetry_export.csv';
+    a.click();
+  }
+</script>
+</body>
+</html>
